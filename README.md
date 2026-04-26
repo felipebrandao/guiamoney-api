@@ -1,4 +1,4 @@
-Vivian*001# guiamoney-api
+# guiamoney-api
 
 Base inicial do backend do Guiamoney com:
 
