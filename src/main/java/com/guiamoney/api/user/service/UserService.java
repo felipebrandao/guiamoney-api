@@ -20,6 +20,12 @@ public class UserService {
 
     @Transactional
     public UserMeResponse upsertFromJwt(Jwt jwt) {
+        User savedUser = resolveOrCreateFromJwt(jwt);
+        return toMeResponse(savedUser);
+    }
+
+    @Transactional
+    public User resolveOrCreateFromJwt(Jwt jwt) {
         String externalAuthUserId = requiredClaim(jwt, "sub");
         requiredClaim(jwt, "role");
         String email = jwt.getClaimAsString("email");
@@ -32,8 +38,10 @@ public class UserService {
         user.setEmail(email);
         user.setFullName(StringUtils.hasText(fullName) ? fullName : null);
 
-        User savedUser = userRepository.save(user);
+        return userRepository.save(user);
+    }
 
+    public UserMeResponse toMeResponse(User savedUser) {
         return new UserMeResponse(
                 savedUser.getId(),
                 savedUser.getExternalAuthUserId(),
