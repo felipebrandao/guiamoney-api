@@ -13,6 +13,7 @@ import org.springframework.util.StringUtils;
 import com.guiamoney.api.account.domain.Account;
 import com.guiamoney.api.account.dto.AccountRequest;
 import com.guiamoney.api.account.dto.AccountResponse;
+import com.guiamoney.api.account.mapper.AccountMapper;
 import com.guiamoney.api.account.repository.AccountRepository;
 import com.guiamoney.api.shared.exception.ConflictException;
 import com.guiamoney.api.shared.exception.ResourceNotFoundException;
@@ -23,10 +24,12 @@ import com.guiamoney.api.user.service.UserService;
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final AccountMapper accountMapper;
     private final UserService userService;
 
-    public AccountService(AccountRepository accountRepository, UserService userService) {
+    public AccountService(AccountRepository accountRepository, AccountMapper accountMapper, UserService userService) {
         this.accountRepository = accountRepository;
+        this.accountMapper = accountMapper;
         this.userService = userService;
     }
 
@@ -34,7 +37,7 @@ public class AccountService {
     public Page<AccountResponse> list(Jwt jwt, Pageable pageable) {
         User currentUser = userService.resolveOrCreateFromJwt(jwt);
         return accountRepository.findByUserId(currentUser.getId(), pageable)
-                .map(this::toResponse);
+                .map(accountMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -42,7 +45,7 @@ public class AccountService {
         User currentUser = userService.resolveOrCreateFromJwt(jwt);
         Account account = accountRepository.findByIdAndUserId(accountId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
-        return toResponse(account);
+        return accountMapper.toResponse(account);
     }
 
     @Transactional
@@ -54,7 +57,7 @@ public class AccountService {
         applyChanges(account, request);
 
         try {
-            return toResponse(accountRepository.save(account));
+            return accountMapper.toResponse(accountRepository.save(account));
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException("An account with this name already exists for the user");
         }
@@ -70,7 +73,7 @@ public class AccountService {
         applyChanges(account, request);
 
         try {
-            return toResponse(accountRepository.save(account));
+            return accountMapper.toResponse(accountRepository.save(account));
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException("An account with this name already exists for the user");
         }
@@ -102,19 +105,5 @@ public class AccountService {
             return null;
         }
         return value.trim();
-    }
-
-    private AccountResponse toResponse(Account account) {
-        return new AccountResponse(
-                account.getId(),
-                account.getUser().getId(),
-                account.getName(),
-                account.getType(),
-                account.getInstitution(),
-                account.getColor(),
-                account.isActive(),
-                account.getCreatedAt(),
-                account.getUpdatedAt()
-        );
     }
 }

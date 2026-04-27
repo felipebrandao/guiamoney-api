@@ -13,6 +13,7 @@ import org.springframework.util.StringUtils;
 import com.guiamoney.api.category.domain.Category;
 import com.guiamoney.api.category.dto.CategoryRequest;
 import com.guiamoney.api.category.dto.CategoryResponse;
+import com.guiamoney.api.category.mapper.CategoryMapper;
 import com.guiamoney.api.category.repository.CategoryRepository;
 import com.guiamoney.api.shared.exception.ConflictException;
 import com.guiamoney.api.shared.exception.ResourceNotFoundException;
@@ -23,10 +24,12 @@ import com.guiamoney.api.user.service.UserService;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final CategoryMapper categoryMapper;
     private final UserService userService;
 
-    public CategoryService(CategoryRepository categoryRepository, UserService userService) {
+    public CategoryService(CategoryRepository categoryRepository, CategoryMapper categoryMapper, UserService userService) {
         this.categoryRepository = categoryRepository;
+        this.categoryMapper = categoryMapper;
         this.userService = userService;
     }
 
@@ -34,7 +37,7 @@ public class CategoryService {
     public Page<CategoryResponse> list(Jwt jwt, Pageable pageable) {
         User currentUser = userService.resolveOrCreateFromJwt(jwt);
         return categoryRepository.findByUserId(currentUser.getId(), pageable)
-                .map(this::toResponse);
+                .map(categoryMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -42,7 +45,7 @@ public class CategoryService {
         User currentUser = userService.resolveOrCreateFromJwt(jwt);
         Category category = categoryRepository.findByIdAndUserId(categoryId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
-        return toResponse(category);
+        return categoryMapper.toResponse(category);
     }
 
     @Transactional
@@ -52,7 +55,7 @@ public class CategoryService {
         category.setUser(currentUser);
         applyChanges(category, request);
         try {
-            return toResponse(categoryRepository.save(category));
+            return categoryMapper.toResponse(categoryRepository.save(category));
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException("A category with this name and type already exists for the user");
         }
@@ -65,7 +68,7 @@ public class CategoryService {
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
         applyChanges(category, request);
         try {
-            return toResponse(categoryRepository.save(category));
+            return categoryMapper.toResponse(categoryRepository.save(category));
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException("A category with this name and type already exists for the user");
         }
@@ -97,19 +100,5 @@ public class CategoryService {
             return null;
         }
         return value.trim();
-    }
-
-    private CategoryResponse toResponse(Category category) {
-        return new CategoryResponse(
-                category.getId(),
-                category.getUser().getId(),
-                category.getName(),
-                category.getType(),
-                category.getColor(),
-                category.getIcon(),
-                category.isActive(),
-                category.getCreatedAt(),
-                category.getUpdatedAt()
-        );
     }
 }

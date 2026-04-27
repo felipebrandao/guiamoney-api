@@ -7,21 +7,24 @@ import org.springframework.util.StringUtils;
 
 import com.guiamoney.api.user.domain.User;
 import com.guiamoney.api.user.dto.UserMeResponse;
+import com.guiamoney.api.user.mapper.UserMapper;
 import com.guiamoney.api.user.repository.UserRepository;
 
 @Service
 public class UserService {
 
     private final UserRepository userRepository;
+    private final UserMapper userMapper;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, UserMapper userMapper) {
         this.userRepository = userRepository;
+        this.userMapper = userMapper;
     }
 
     @Transactional
     public UserMeResponse upsertFromJwt(Jwt jwt) {
         User savedUser = resolveOrCreateFromJwt(jwt);
-        return toMeResponse(savedUser);
+        return userMapper.toResponse(savedUser);
     }
 
     @Transactional
@@ -41,16 +44,6 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    public UserMeResponse toMeResponse(User savedUser) {
-        return new UserMeResponse(
-                savedUser.getId(),
-                savedUser.getExternalAuthUserId(),
-                savedUser.getEmail(),
-                savedUser.getFullName(),
-                savedUser.getCreatedAt(),
-                savedUser.getUpdatedAt()
-        );
-    }
 
     private String requiredClaim(Jwt jwt, String claimName) {
         String value = jwt.getClaimAsString(claimName);

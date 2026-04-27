@@ -10,8 +10,13 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import lombok.Getter;
+import lombok.Setter;
+
 @Entity
 @Table(name = "users")
+@Getter
+@Setter
 public class User {
 
     @Id
@@ -46,41 +51,4 @@ public class User {
     void preUpdate() {
         updatedAt = OffsetDateTime.now();
     }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getExternalAuthUserId() {
-        return externalAuthUserId;
-    }
-
-    public void setExternalAuthUserId(String externalAuthUserId) {
-        this.externalAuthUserId = externalAuthUserId;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getFullName() {
-        return fullName;
-    }
-
-    public void setFullName(String fullName) {
-        this.fullName = fullName;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
 }
-

@@ -31,6 +31,8 @@ O backend é responsável pelo domínio financeiro e pela proteção dos dados p
 - Flyway
 - Maven
 - Neon (PostgreSQL hospedado)
+- **Lombok** (redução de boilerplate)
+- **MapStruct** (mapeamento automático entity ↔ DTO)
 
 ---
 
@@ -76,6 +78,100 @@ Cada feature deve conter, quando necessário:
 * evitar lógica excessiva em controllers
 * services devem conter regra de negócio
 * repositories apenas para acesso a dados
+
+---
+
+## Padrões de código
+
+### Lombok
+
+Usar Lombok para reduzir boilerplate em classes:
+
+**Em Entities (Domain):**
+* Usar `@Getter` e `@Setter` para remover getters/setters manuais
+* Usar `@ToString`, `@EqualsAndHashCode` com cautela (especialmente com relacionamentos)
+* Nunca usar `@Data` - explicitamente preferir `@Getter` e `@Setter`
+* Manter `@PrePersist` e `@PreUpdate` explícitos (não remover)
+
+**Em DTOs:**
+* Preferir records Java 17 (`record MyRecord(String name, UUID id)`) em vez de Lombok
+* Se usar classes, aplicar `@Getter` para read-only
+
+**Exemplo - Entity com Lombok:**
+```java
+@Entity
+@Table(name = "accounts")
+@Getter
+@Setter
+public class Account {
+    @Id
+    private UUID id;
+    
+    @Column(name = "name", nullable = false)
+    private String name;
+    
+    @PrePersist
+    void prePersist() {
+        if (id == null) {
+            id = UUID.randomUUID();
+        }
+    }
+}
+```
+
+---
+
+### MapStruct
+
+Centralizar mapeamento de entidades para DTOs usando MapStruct:
+
+**Estrutura de Mappers:**
+* Criar interface mapper por feature: `src/main/java/com/guiamoney/api/{feature}/mapper/{Feature}Mapper.java`
+* Usar anotação `@Mapper(componentModel = "spring")` para injeção automática
+* Implementação gerada automaticamente em tempo de compilação
+
+**Convenções:**
+* Métodos de mapeamento entity → DTO: `toResponse(Entity entity): ResponseDTO`
+* Métodos de mapeamento DTO → entity: `toEntity(RequestDTO dto): Entity`
+* Para relacionamentos, mapeá-los explicitamente ou usar `@Mapping` com expressão
+
+**Exemplo - Mapper:**
+```java
+import org.mapstruct.Mapper;
+
+@Mapper(componentModel = "spring")
+public interface AccountMapper {
+    
+    AccountResponse toResponse(Account account);
+    
+    Account toEntity(AccountRequest request);
+}
+```
+
+**Em Services:**
+* Injetar mapper e usar nos methods de transformação
+* Remover métodos `toResponse()` / `toEntity()` manuais
+
+**Exemplo - Service com Mapper:**
+```java
+@Service
+public class AccountService {
+    
+    private final AccountRepository accountRepository;
+    private final AccountMapper accountMapper;
+    
+    public AccountService(AccountRepository repo, AccountMapper mapper) {
+        this.accountRepository = repo;
+        this.accountMapper = mapper;
+    }
+    
+    public AccountResponse getById(UUID id) {
+        Account account = accountRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
+        return accountMapper.toResponse(account);
+    }
+}
+```
 
 ---
 

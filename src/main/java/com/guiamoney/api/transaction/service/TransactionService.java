@@ -21,6 +21,7 @@ import com.guiamoney.api.transaction.domain.Transaction;
 import com.guiamoney.api.transaction.domain.TransactionType;
 import com.guiamoney.api.transaction.dto.TransactionRequest;
 import com.guiamoney.api.transaction.dto.TransactionResponse;
+import com.guiamoney.api.transaction.mapper.TransactionMapper;
 import com.guiamoney.api.transaction.repository.TransactionRepository;
 import com.guiamoney.api.user.domain.User;
 import com.guiamoney.api.user.service.UserService;
@@ -31,17 +32,20 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
     private final CategoryRepository categoryRepository;
+    private final TransactionMapper transactionMapper;
     private final UserService userService;
 
     public TransactionService(
             TransactionRepository transactionRepository,
             AccountRepository accountRepository,
             CategoryRepository categoryRepository,
+            TransactionMapper transactionMapper,
             UserService userService
     ) {
         this.transactionRepository = transactionRepository;
         this.accountRepository = accountRepository;
         this.categoryRepository = categoryRepository;
+        this.transactionMapper = transactionMapper;
         this.userService = userService;
     }
 
@@ -49,7 +53,7 @@ public class TransactionService {
     public Page<TransactionResponse> list(Jwt jwt, Pageable pageable) {
         User currentUser = userService.resolveOrCreateFromJwt(jwt);
         return transactionRepository.findByUserId(currentUser.getId(), pageable)
-                .map(this::toResponse);
+                .map(transactionMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -57,7 +61,7 @@ public class TransactionService {
         User currentUser = userService.resolveOrCreateFromJwt(jwt);
         Transaction transaction = transactionRepository.findByIdAndUserId(transactionId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found"));
-        return toResponse(transaction);
+        return transactionMapper.toResponse(transaction);
     }
 
     @Transactional
@@ -66,7 +70,7 @@ public class TransactionService {
         Transaction transaction = new Transaction();
         transaction.setUser(currentUser);
         applyChanges(transaction, currentUser.getId(), request);
-        return toResponse(transactionRepository.save(transaction));
+        return transactionMapper.toResponse(transactionRepository.save(transaction));
     }
 
     @Transactional
@@ -75,7 +79,7 @@ public class TransactionService {
         Transaction transaction = transactionRepository.findByIdAndUserId(transactionId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found"));
         applyChanges(transaction, currentUser.getId(), request);
-        return toResponse(transactionRepository.save(transaction));
+        return transactionMapper.toResponse(transactionRepository.save(transaction));
     }
 
     @Transactional
@@ -141,23 +145,5 @@ public class TransactionService {
             return null;
         }
         return value.trim();
-    }
-
-    private TransactionResponse toResponse(Transaction transaction) {
-        return new TransactionResponse(
-                transaction.getId(),
-                transaction.getUser().getId(),
-                transaction.getAccount().getId(),
-                transaction.getCategory() != null ? transaction.getCategory().getId() : null,
-                transaction.getType(),
-                transaction.getDescription(),
-                transaction.getAmount(),
-                transaction.getTransactionDate(),
-                YearMonth.from(transaction.getCompetencyMonth()).toString(),
-                transaction.getNotes(),
-                transaction.isIgnored(),
-                transaction.getCreatedAt(),
-                transaction.getUpdatedAt()
-        );
     }
 }
