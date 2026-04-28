@@ -19,10 +19,12 @@ import com.guiamoney.api.shared.exception.BusinessException;
 import com.guiamoney.api.shared.exception.ResourceNotFoundException;
 import com.guiamoney.api.transaction.domain.Transaction;
 import com.guiamoney.api.transaction.domain.TransactionType;
+import com.guiamoney.api.transaction.dto.TransactionFilter;
 import com.guiamoney.api.transaction.dto.TransactionRequest;
 import com.guiamoney.api.transaction.dto.TransactionResponse;
 import com.guiamoney.api.transaction.mapper.TransactionMapper;
 import com.guiamoney.api.transaction.repository.TransactionRepository;
+import com.guiamoney.api.transaction.specification.TransactionSpecification;
 import com.guiamoney.api.user.domain.User;
 import com.guiamoney.api.user.service.UserService;
 
@@ -53,6 +55,14 @@ public class TransactionService {
     public Page<TransactionResponse> list(Jwt jwt, Pageable pageable) {
         User currentUser = userService.resolveOrCreateFromJwt(jwt);
         return transactionRepository.findByUserId(currentUser.getId(), pageable)
+                .map(transactionMapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TransactionResponse> list(Jwt jwt, TransactionFilter filter, Pageable pageable) {
+        User currentUser = userService.resolveOrCreateFromJwt(jwt);
+        return transactionRepository.findAll(
+                TransactionSpecification.withFilters(currentUser.getId(), filter), pageable)
                 .map(transactionMapper::toResponse);
     }
 

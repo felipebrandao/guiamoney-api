@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,9 +19,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.guiamoney.api.transaction.dto.TransactionFilter;
 import com.guiamoney.api.transaction.dto.TransactionRequest;
 import com.guiamoney.api.transaction.dto.TransactionResponse;
 import com.guiamoney.api.transaction.service.TransactionService;
@@ -38,9 +41,19 @@ public class TransactionController {
     @GetMapping
     public Page<TransactionResponse> list(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") String month,
+            @RequestParam(required = false) UUID accountId,
+            @RequestParam(required = false) UUID categoryId,
+            @RequestParam(required = false) com.guiamoney.api.transaction.domain.TransactionType type,
+            @RequestParam(required = false) Boolean ignored,
             @PageableDefault(size = 20, sort = "transactionDate", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return transactionService.list(jwt, pageable);
+        TransactionFilter filter = new TransactionFilter(search, 
+            month != null ? java.time.YearMonth.parse(month) : null, 
+            accountId, categoryId, type, ignored);
+        
+        return transactionService.list(jwt, filter, pageable);
     }
 
     @GetMapping("/{transactionId}")
