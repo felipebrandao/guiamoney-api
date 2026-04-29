@@ -10,11 +10,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+
 import com.guiamoney.api.category.domain.Category;
 import com.guiamoney.api.category.dto.CategoryRequest;
 import com.guiamoney.api.category.dto.CategoryResponse;
+import com.guiamoney.api.category.dto.CategorySummaryResponse;
+import com.guiamoney.api.category.dto.CategoryTotalResponse;
 import com.guiamoney.api.category.mapper.CategoryMapper;
 import com.guiamoney.api.category.repository.CategoryRepository;
+import com.guiamoney.api.category.repository.CategoryTotalProjection;
 import com.guiamoney.api.shared.exception.ConflictException;
 import com.guiamoney.api.shared.exception.ResourceNotFoundException;
 import com.guiamoney.api.user.domain.User;
@@ -100,5 +108,72 @@ public class CategoryService {
             return null;
         }
         return value.trim();
+    }
+
+    @Transactional(readOnly = true)
+    public CategorySummaryResponse getTotals(Jwt jwt, String monthParam, com.guiamoney.api.category.domain.CategoryType type) {
+        User currentUser = userService.resolveOrCreateFromJwt(jwt);
+        YearMonth month = StringUtils.hasText(monthParam) ? YearMonth.parse(monthParam) : YearMonth.now();
+        LocalDate startDate = month.atDay(1);
+        LocalDate endDate = month.atEndOfMonth();
+
+        List<CategoryTotalProjection> projections = categoryRepository.findCategoryTotals(
+                currentUser.getId(), type, startDate, endDate);
+
+        List<CategoryTotalResponse> categoryTotals = projections.stream()
+                .map(this::mapToCategoryTotalResponse)
+                .toList();
+
+        BigDecimal totalAmount = categoryTotals.stream()
+                .map(CategoryTotalResponse::totalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Long transactionCount = categoryTotals.stream()
+                .mapToLong(CategoryTotalResponse::transactionCount)
+                .sum();
+
+        return new CategorySummaryResponse(
+                month,
+                type != null ? type : com.guiamoney.api.category.domain.CategoryType.EXPENSE,
+                totalAmount,
+                transactionCount,
+                categoryTotals
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<CategoryTotalResponse> getCategoryTotals(Jwt jwt, UUID categoryId, String monthParam) {
+        User currentUser = userService.resolveOrCreateFromJwt(jwt);
+        
+        // Validar se categoria pertence ao usuário
+        Category category = categoryRepository.findByIdAndUserId(categoryId, currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+
+        YearMonth month = StringUtils.hasText(monthParam) ? YearMonth.parse(monthParam) : YearMonth.now();
+        LocalDate startDate = month.atDay(1);
+        LocalDate endDate = month.atEndOfMonth();
+
+        List<CategoryTotalProjection> projections = categoryRepository.findCategoryTotalsByCategoryId(
+                currentUser.getId(), categoryId, startDate, endDate);
+
+        return projections.stream()
+                .map(this::mapToCategoryTotalResponse)
+                .toList();
+    }
+
+    private CategoryTotalResponse mapToCategoryTotalResponse(CategoryTotalProjection projection) {
+        return new CategoryTotalResponse(
+                projection.getCategoryId(),
+                projection.getCategoryName(),
+                projection.getCategoryColor(),
+                projection.getCategoryIcon(),
+                com.guiamoney.api.category.domain.CategoryType.valueOf(projection.getCategoryType()),
+                projection.getCompetencyMonth(),
+                projection.getTotalAmount(),
+                projection.getTransactionCount(),
+                projection.getAverageAmount(),
+                projection.getMinAmount(),
+                projection.getMaxAmount()
+        );
     }
 }

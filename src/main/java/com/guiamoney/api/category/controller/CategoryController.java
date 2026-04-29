@@ -10,6 +10,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,11 +18,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.guiamoney.api.category.dto.CategoryRequest;
 import com.guiamoney.api.category.dto.CategoryResponse;
+import com.guiamoney.api.category.dto.CategorySummaryResponse;
+import com.guiamoney.api.category.dto.CategoryTotalResponse;
 import com.guiamoney.api.category.service.CategoryService;
 
 @RestController
@@ -69,5 +73,23 @@ public class CategoryController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID categoryId) {
         categoryService.delete(jwt, categoryId);
+    }
+
+    @GetMapping("/totals")
+    public CategorySummaryResponse getTotals(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") String month,
+            @RequestParam(required = false) com.guiamoney.api.category.domain.CategoryType type
+    ) {
+        return categoryService.getTotals(jwt, month, type);
+    }
+
+    @GetMapping("/{categoryId}/totals")
+    public java.util.List<CategoryTotalResponse> getCategoryTotals(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID categoryId,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") String month
+    ) {
+        return categoryService.getCategoryTotals(jwt, categoryId, month);
     }
 }
